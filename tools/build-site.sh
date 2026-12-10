@@ -35,17 +35,21 @@ if [ "$(git -C "$WORK/boxedwine" rev-parse HEAD 2>/dev/null || true)" != "$BOXED
   git -C "$WORK/boxedwine" checkout -q --force FETCH_HEAD
 fi
 
-# Death Road to Canada draws with fixed-function OpenGL 1.x (glMatrixMode,
-# glEnableClientState, client-side vertex arrays...). Boxedwine hands OpenGL
-# calls straight to WebGL 2, which has no fixed-function pipeline, so the game
-# showed only a black window. Emscripten's LEGACY_GL_EMULATION adds that
-# pipeline on top of WebGL. It can't be combined with FULL_ES3, which Boxedwine
-# uses for Direct3D games through WineD3D; this site only runs one OpenGL game.
+# Engine changes for this game, applied to a clean makefile every build:
+#
+# - Death Road to Canada draws with fixed-function OpenGL 1.x (glMatrixMode,
+#   glEnableClientState, client-side vertex arrays...). Boxedwine hands OpenGL
+#   calls straight to WebGL 2, which has no fixed-function pipeline, so the game
+#   showed only a black window. Emscripten's LEGACY_GL_EMULATION adds that
+#   pipeline on top of WebGL. It can't be combined with FULL_ES3, which Boxedwine
+#   uses for Direct3D games through WineD3D; this site only runs one OpenGL game.
+# - tools/engine/webgl-backbuffer-*.js give the game a hidden back buffer so
+#   half-drawn frames never reach the screen (they made the game flicker).
 mk="$WORK/boxedwine/project/emscripten/makefile"
-if ! grep -q -- "-sLEGACY_GL_EMULATION=1" "$mk"; then
-  grep -q -- " -sFULL_ES3 " "$mk" || { echo "makefile changed: no -sFULL_ES3 to replace"; exit 1; }
-  sed -i 's/ -sFULL_ES3 / -sLEGACY_GL_EMULATION=1 -sMAX_WEBGL_VERSION=2 /' "$mk"
-fi
+git -C "$WORK/boxedwine" checkout -q -- project/emscripten/makefile
+grep -q -- " -sFULL_ES3 " "$mk" || { echo "makefile changed: no -sFULL_ES3 to replace"; exit 1; }
+ENGINE_JS="$ROOT/tools/engine"
+sed -i "s| -sFULL_ES3 | -sLEGACY_GL_EMULATION=1 -sMAX_WEBGL_VERSION=2 --pre-js=$ENGINE_JS/webgl-backbuffer-pre.js --js-library=$ENGINE_JS/webgl-backbuffer-lib.js |" "$mk"
 
 # 2. Build the engine
 rm -rf "$SITE"
@@ -58,6 +62,8 @@ for target in $TARGETS; do
     multiThreaded) build_dir=Build/MultiThreaded; out=mt ;;
     *) echo "unknown target $target"; exit 1 ;;
   esac
+  # make doesn't see changes to the --pre-js/--js-library files, so always relink.
+  rm -f "$WORK/boxedwine/project/emscripten/$build_dir/boxedwine.js"
   echo "::group::make $target"
   make -C "$WORK/boxedwine/project/emscripten" "$target"
   echo "::endgroup::"
@@ -66,16 +72,35 @@ for target in $TARGETS; do
   for f in boxedwine.html boxedwine.js boxedwine.wasm boxedwine-shell.js boxedwine.css fsfs.js; do
     cp "$src/$f" "$SITE/engine/$out/"
   done
-  # Back-to-loader link on the emulator page.
+  # Back-to-loader link and a Fullscreen button on the emulator page.
   python3 - "$SITE/engine/$out/boxedwine.html" <<'EOF'
-import sys
+import re, sys
 p = sys.argv[1]
 html = open(p, encoding="utf-8").read()
-link = '<a href="../../" style="margin-right:12px">&larr; Loader</a>'
-import re
-html, n = re.subn(r'(<div id="?controls"? class="?emscripten"?>)', lambda m: m.group(1) + link, html, count=1)
+controls = (
+    '<a href="../../" style="margin-right:12px">&larr; Loader</a>'
+    '<button id="drtc-fullscreen" type="button" style="margin-right:12px" '
+    'title="Fullscreen (Esc to leave)">Fullscreen</button>'
+)
+html, n = re.subn(r'(<div id="?controls"? class="?emscripten"?>)', lambda m: m.group(1) + controls, html, count=1)
 if n != 1:
-    print("warning: could not add the loader link to", p)
+    sys.exit("could not add the loader link and Fullscreen button to " + p)
+# Boxedwine's CSS already scales both canvases to fit when #dropzone is
+# fullscreen; keep the pixel art sharp while it's scaled up.
+script = """<style>#dropzone:fullscreen canvas { image-rendering: pixelated; }</style>
+<script>
+document.getElementById("drtc-fullscreen").addEventListener("click", function () {
+  var el = document.getElementById("dropzone");
+  var req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  var r = req.call(el);
+  if (r && r.catch) r.catch(function () {});
+});
+</script>
+"""
+html, n = re.subn(r"</body>", lambda m: script + m.group(0), html, count=1)
+if n != 1:
+    sys.exit("could not add the Fullscreen script to " + p)
 open(p, "w", encoding="utf-8").write(html)
 EOF
 done
