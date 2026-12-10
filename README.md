@@ -67,6 +67,14 @@ that pipeline on top of WebGL. The game then draws on the GPU at about 60 fps in
 The trade-offs: Direct3D games through WineD3D (which need `FULL_ES3`) won't work on this
 build, and the multi-threaded engine crashes with the emulation, so it isn't built.
 
+The engine page also gets a hidden back buffer (`tools/engine/webgl-backbuffer-*.js`):
+the single-threaded engine hands control back to the browser between time slices, and the
+browser could show a half-drawn frame, which made the game flicker. Frames are now drawn
+offscreen and copied to the canvas only when the game swaps buffers.
+
+The **Fullscreen** button above the game (Esc to leave) scales the game to the screen
+with sharp pixels.
+
 A software renderer (Mesa's `opengl32.dll` loaded by Wine) also draws the game correctly,
 but at under 1 frame per second under emulation, so it isn't used.
 
