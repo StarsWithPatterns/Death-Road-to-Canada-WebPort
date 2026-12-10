@@ -38,11 +38,9 @@ the stored game *and* your saves.
 **Launch options** (on the loader page):
 
 - **Program**: the loader guesses the game's `.exe`. Change it here if it picked the wrong one.
-- **Engine**: *Multi-threaded JIT* runs the emulator off the page's main thread and is the
-  default when the browser allows it. *Single-threaded JIT* is the fallback. If the game
-  misbehaves in one, try the other.
+- **Engine**: only the single-threaded JIT is built (see "Graphics" below).
 - **Extra Boxedwine URL parameters**: passed straight to Boxedwine, for example
-  `resolution=1280x720`, `bpp=16`, or `skipFrameFPS=30`.
+  `audioFreq=22050` for clearer sound (the default is 11025 Hz, which costs the least speed).
 
 ## How it works
 
@@ -50,7 +48,7 @@ the stored game *and* your saves.
 | --- | --- |
 | `index.html`, `js/loader.js` | The loader page. Packs a chosen folder into an uncompressed zip (`js/zip.js`) or uses your zip as is, and stores it in IndexedDB (`js/store.js`). |
 | `sw.js` | Service worker. Adds the `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy` headers GitHub Pages can't send (needed for `SharedArrayBuffer`, threads and the audio worklet), serves your stored zip at `userfiles/drtc.zip` so Boxedwine can load it, and caches the Wine filesystem. |
-| `tools/build-site.sh` | Fetches Boxedwine at a pinned commit, compiles the `jit` and `multiThreadedJit` WebAssembly builds, downloads the matching Wine 11 web filesystem (checked against its SHA-256), and assembles `_site/`. |
+| `tools/build-site.sh` | Fetches Boxedwine at a pinned commit, compiles the `jit` WebAssembly build with Emscripten's fixed-function OpenGL emulation, downloads the matching Wine 11 web filesystem (checked against its SHA-256), and assembles `_site/`. |
 | `.github/workflows/pages.yml` | Runs the build with Emscripten 5.0.7 and deploys `_site/` to Pages. |
 
 Boxedwine mounts the game zip at `C:\files`, starts `wine <your exe>` from its folder, and
@@ -58,6 +56,19 @@ keeps the Wine prefix (including saves) in IndexedDB.
 
 Every file in the deployed site is well under GitHub Pages' 100 MB per-file limit
 (the largest is the 97 MB Wine filesystem); the build fails if one goes over.
+
+### Graphics
+
+Death Road to Canada draws with old fixed-function OpenGL (`glMatrixMode`,
+`glEnableClientState`, client-side vertex arrays). Stock Boxedwine passes OpenGL calls
+straight to WebGL 2, which has no fixed-function pipeline, so the game only showed a black
+window. The build swaps Emscripten's `-sFULL_ES3` for `-sLEGACY_GL_EMULATION=1`, which adds
+that pipeline on top of WebGL. The game then draws on the GPU at about 60 fps in testing.
+The trade-offs: Direct3D games through WineD3D (which need `FULL_ES3`) won't work on this
+build, and the multi-threaded engine crashes with the emulation, so it isn't built.
+
+A software renderer (Mesa's `opengl32.dll` loaded by Wine) also draws the game correctly,
+but at under 1 frame per second under emulation, so it isn't used.
 
 ### Building locally
 

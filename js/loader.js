@@ -6,9 +6,12 @@ import { saveGame, loadMeta, updateMeta, deleteGame, deleteEmulatorData } from "
 // re-upload of the game files.
 const APP_ZIP = "drtc.zip";
 const ROOTFS_ZIP = "TinyCore15Wine11.0-web.zip";
+// Only the single-threaded engine is built: the game draws with old
+// fixed-function OpenGL, which needs Emscripten's GL emulation (see
+// tools/build-site.sh), and that emulation crashes in the multi-threaded
+// engine, where the canvas lives in a worker.
 const MODES = {
   jit: { label: "Single-threaded JIT", dir: "engine/jit/", needsIsolation: false },
-  mtjit: { label: "Multi-threaded JIT", dir: "engine/mtjit/", needsIsolation: true },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -240,7 +243,6 @@ async function refresh() {
 }
 
 function defaultMode() {
-  if (crossOriginIsolated && engineState.found.mtjit) return "mtjit";
   return "jit";
 }
 
@@ -365,8 +367,8 @@ async function main() {
     opt.disabled = !engineState.found[key] || (mode.needsIsolation && !crossOriginIsolated);
   }
   els.status.textContent = crossOriginIsolated
-    ? "Ready. Threads and audio worklet available."
-    : "Ready. (Threads unavailable in this browser, single-threaded mode only.)";
+    ? "Ready."
+    : "Ready. (Cross-origin isolation is off, so sound may not work. Reload the page once.)";
   await refresh();
 }
 

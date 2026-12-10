@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the static site into ./_site:
 #   - the loader (index.html, js/, css/, sw.js)
-#   - Boxedwine compiled to WebAssembly (single- and multi-threaded JIT builds)
+#   - Boxedwine compiled to WebAssembly (single-threaded JIT build, with
+#     Emscripten's fixed-function OpenGL emulation)
 #   - the Wine filesystem zip Boxedwine boots from
 #
 # Needs: git, make, python3, curl, sha256sum, and Emscripten (emcc) on PATH.
@@ -14,7 +15,9 @@ BOXEDWINE_COMMIT="${BOXEDWINE_COMMIT:-0fa70a84992fb5bf638f05eaf889e0b465282d90}"
 ROOTFS_NAME="TinyCore15Wine11.0-web.zip"
 ROOTFS_URL="${ROOTFS_URL:-https://boxedwine.org/v2/48/${ROOTFS_NAME}}"
 ROOTFS_SHA256="be55b078d6937d4ad5d0fb45d152307121b193a6e51c43d7cab3ae26e001d64e"
-TARGETS="${TARGETS:-jit multiThreadedJit}"
+# Only the single-threaded JIT: the multi-threaded one crashes with
+# LEGACY_GL_EMULATION (below), since its canvas lives in a worker.
+TARGETS="${TARGETS:-jit}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-$ROOT/.build}"
@@ -30,6 +33,18 @@ fi
 if [ "$(git -C "$WORK/boxedwine" rev-parse HEAD 2>/dev/null || true)" != "$BOXEDWINE_COMMIT" ]; then
   git -C "$WORK/boxedwine" fetch -q --depth 1 origin "$BOXEDWINE_COMMIT"
   git -C "$WORK/boxedwine" checkout -q --force FETCH_HEAD
+fi
+
+# Death Road to Canada draws with fixed-function OpenGL 1.x (glMatrixMode,
+# glEnableClientState, client-side vertex arrays...). Boxedwine hands OpenGL
+# calls straight to WebGL 2, which has no fixed-function pipeline, so the game
+# showed only a black window. Emscripten's LEGACY_GL_EMULATION adds that
+# pipeline on top of WebGL. It can't be combined with FULL_ES3, which Boxedwine
+# uses for Direct3D games through WineD3D; this site only runs one OpenGL game.
+mk="$WORK/boxedwine/project/emscripten/makefile"
+if ! grep -q -- "-sLEGACY_GL_EMULATION=1" "$mk"; then
+  grep -q -- " -sFULL_ES3 " "$mk" || { echo "makefile changed: no -sFULL_ES3 to replace"; exit 1; }
+  sed -i 's/ -sFULL_ES3 / -sLEGACY_GL_EMULATION=1 -sMAX_WEBGL_VERSION=2 /' "$mk"
 fi
 
 # 2. Build the engine
