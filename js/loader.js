@@ -333,10 +333,12 @@ function wireUi() {
     els.upload.scrollIntoView({ behavior: "smooth" });
   });
   els.forgetBtn.addEventListener("click", async () => {
+    if (!confirm("Delete the game files stored in this browser? Your saves are kept.")) return;
     await deleteGame();
     await refresh();
   });
   els.resetBtn.addEventListener("click", async () => {
+    if (!confirm("Delete your save games and the Wine setup stored in this browser? This can't be undone.")) return;
     els.resetBtn.disabled = true;
     const ok = await deleteEmulatorData();
     els.resetBtn.disabled = false;
