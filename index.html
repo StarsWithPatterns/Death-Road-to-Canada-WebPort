@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Death Road to Canada · Web Loader</title>
+  <link rel="stylesheet" href="css/loader.css">
+  <script type="module" src="js/loader.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="kicker">Web loader</p>
+      <h1>Death Road<br>to Canada</h1>
+      <p class="lede">Runs your own copy of the Windows game in this browser, using
+        <a href="https://github.com/danoon2/Boxedwine">Boxedwine</a> (Wine compiled to WebAssembly).
+        Your files stay on this device. Nothing is uploaded to a server.</p>
+      <p id="status" class="status">Starting…</p>
+    </header>
+
+    <p id="engine-note" class="note" hidden>
+      The emulator isn't deployed on this site yet. Run the <strong>Deploy to GitHub Pages</strong>
+      workflow in the repository's Actions tab (see the README).
+    </p>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="game" class="card" hidden>
+      <div class="card-head">
+        <div>
+          <h2 id="game-name">Game files</h2>
+          <p id="game-info" class="muted"></p>
+        </div>
+        <button id="play-btn" class="primary">Play</button>
+      </div>
+
+      <details>
+        <summary>Launch options</summary>
+        <label>Program
+          <select id="exe-select"></select>
+        </label>
+        <label>Engine
+          <select id="mode-select">
+            <option value="jit">Single-threaded JIT</option>
+            <option value="mtjit">Multi-threaded JIT</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="sound-check" checked> Sound</label>
+        <label>Extra Boxedwine URL parameters
+          <input id="extra-params" type="text" placeholder="e.g. resolution=1280x720&amp;bpp=16" spellcheck="false">
+        </label>
+      </details>
+
+      <div class="row">
+        <button id="replace-btn">Upload different files</button>
+        <button id="forget-btn">Delete stored game files</button>
+        <button id="reset-btn" class="danger" title="Deletes the Wine setup and your save games stored in this browser">Delete saves &amp; Wine settings</button>
+      </div>
+    </section>
+
+    <section id="upload" class="card">
+      <h2>Load your game files</h2>
+      <p class="muted">Pick the folder where the Windows version is installed (the one with the
+        game's <code>.exe</code>), or a zip of that folder. Steam: right-click the game, then
+        Manage, then Browse local files.</p>
+      <div id="drop" class="drop">
+        <p>Drop the game folder or zip here</p>
+        <div class="row center">
+          <label class="button primary">Choose folder
+            <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
+          </label>
+          <label class="button">Choose zip
+            <input id="zip-input" type="file" accept=".zip,application/zip" hidden>
+          </label>
+        </div>
+      </div>
+      <div id="progress" class="progress" hidden>
+        <div class="track"><div id="progress-bar" class="bar"></div></div>
+        <p id="progress-text" class="muted"></p>
+      </div>
+    </section>
+
+    <footer class="muted">
+      For personal use with a copy of the game you own. This site doesn't include any game
+      files. Saves are kept in this browser's storage; clearing site data deletes them.
+    </footer>
+  </main>
+</body>
+</html>
