@@ -81,6 +81,7 @@ controls = (
     '<a href="../../" style="margin-right:12px">&larr; Loader</a>'
     '<button id="drtc-fullscreen" type="button" style="margin-right:12px" '
     'title="Fullscreen (Esc to leave)">Fullscreen</button>'
+    '<span id="drtc-fps" style="margin-right:12px" title="Frames the game finished in the last second">-- fps</span>'
 )
 html, n = re.subn(r'(<div id="?controls"? class="?emscripten"?>)', lambda m: m.group(1) + controls, html, count=1)
 if n != 1:
@@ -96,6 +97,15 @@ document.getElementById("drtc-fullscreen").addEventListener("click", function ()
   var r = req.call(el);
   if (r && r.catch) r.catch(function () {});
 });
+// Frames the game finished per second (counted in webgl-backbuffer-pre.js).
+(function () {
+  var last = 0, el = document.getElementById("drtc-fps");
+  setInterval(function () {
+    var n = self.drtcFrames || 0;
+    el.textContent = (n - last) + " fps";
+    last = n;
+  }, 1000);
+})();
 </script>
 """
 html, n = re.subn(r"</body>", lambda m: script + m.group(0), html, count=1)

@@ -75,6 +75,7 @@
 
     gl.drtcPresent = function () {
       if (gl.isContextLost()) return;
+      self.drtcFrames = (self.drtcFrames || 0) + 1; // read by the page's FPS counter
       resize();
       const draw = getParameter(GL_FRAMEBUFFER_BINDING);
       const read = getParameter(GL_READ_FRAMEBUFFER_BINDING);
